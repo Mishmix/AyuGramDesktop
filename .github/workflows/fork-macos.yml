@@ -1,12 +1,18 @@
 # Fork CI: Release build of AyuGram for Apple Silicon on GitHub-hosted macOS runners (free for public repos).
-# Libraries (Qt, ffmpeg, webrtc...) are built by upstream prepare.py and cached per prepare.py hash; the cache is
-# saved even when a job fails or times out, so a first run that hits the 6h limit resumes on the next run.
-# Output: artifact "AyuGram-macos-arm64" (zip of AyuGram.app, unsigned). Install locally with fork/install-from-ci.sh,
-# which re-signs it with the owner's local identity (keeps macOS permissions).
+# Layout is fixed at /Users/Shared/AyuBuild/{AyuGramDesktop,Libraries,ThirdParty} so the prebuilt Libraries contain
+# the same absolute paths as a local build there: fork/fetch-libs.sh can reuse them on the owner's Mac.
+# Libraries (Qt, ffmpeg, webrtc, rust...) are built by upstream prepare.py, cached per prepare.py hash and saved even
+# when the job fails or times out, so a first run that hits the 6h limit resumes on the next run.
+# Output: artifact "AyuGram-macos-arm64" (zip of AyuGram.app, unsigned; install with fork/install-from-ci.sh).
 name: Fork macOS build
 
 on:
   workflow_dispatch:
+    inputs:
+      export_libs:
+        description: Upload prebuilt Libraries + ThirdParty as an artifact
+        type: boolean
+        default: true
   push:
     branches: [dev, 'codex/**', 'mine/**']
     tags: ['fork-v*']
@@ -25,12 +31,13 @@ concurrency:
   group: fork-macos-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  B: /Users/Shared/AyuBuild
+
 jobs:
   macos:
     runs-on: macos-latest
     timeout-minutes: 360
-    env:
-      PREPARE_PATH: AyuGramDesktop/Telegram/build/prepare/prepare.py
     steps:
       - name: Clone.
         uses: actions/checkout@v7
@@ -40,42 +47,66 @@ jobs:
 
       - name: First set up.
         run: |
-          brew install automake libtool meson nasm ninja pkg-config wget gnu-tar || true
+          brew install automake libtool meson nasm ninja pkg-config wget gnu-tar zstd || true
           sudo mdutil -a -i off || true
           sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          # Report every compile error of a run, not only the first one.
+          defaults write com.apple.dt.Xcode IDEBuildingContinueBuildingAfterErrors -bool YES
+          mkdir -p "$B"
+          mv "$GITHUB_WORKSPACE/AyuGramDesktop" "$B/"
+          echo "PREPARE_HASH=$(shasum -a 256 "$B/AyuGramDesktop/Telegram/build/prepare/prepare.py" | cut -c1-16)" >> $GITHUB_ENV
 
       - name: Restore libraries cache.
-        id: libs
         uses: actions/cache/restore@v6
         with:
           path: |
-            Libraries
-            ThirdParty
-          key: macos-libs-${{ hashFiles(env.PREPARE_PATH) }}-${{ github.run_id }}
+            /Users/Shared/AyuBuild/Libraries
+            /Users/Shared/AyuBuild/ThirdParty
+          key: macos-libs-${{ env.PREPARE_HASH }}-${{ github.run_id }}
           restore-keys: |
-            macos-libs-${{ hashFiles(env.PREPARE_PATH) }}-
+            macos-libs-${{ env.PREPARE_HASH }}-
             macos-libs-
 
       - name: Libraries.
-        run: ./AyuGramDesktop/Telegram/build/prepare/mac.sh silent
+        run: |
+          cd "$B"
+          ./AyuGramDesktop/Telegram/build/prepare/mac.sh silent
 
       - name: Trim libraries (keep only what linking needs).
         if: always()
         run: |
+          cd "$B"
           [ -d Libraries ] && find Libraries '(' '(' ! '(' -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -perm +111 ')' -type f ')' -o -empty ')' -delete || true
+          du -sh Libraries ThirdParty 2>/dev/null || true
 
       - name: Save libraries cache.
         if: always()
         uses: actions/cache/save@v6
         with:
           path: |
-            Libraries
-            ThirdParty
-          key: macos-libs-${{ hashFiles(env.PREPARE_PATH) }}-${{ github.run_id }}
+            /Users/Shared/AyuBuild/Libraries
+            /Users/Shared/AyuBuild/ThirdParty
+          key: macos-libs-${{ env.PREPARE_HASH }}-${{ github.run_id }}
+
+      - name: Export libraries.
+        if: github.event_name == 'push' || inputs.export_libs
+        run: |
+          cd "$B"
+          gtar --zstd -cf "$GITHUB_WORKSPACE/AyuBuild-libs-${PREPARE_HASH}.tar.zst" Libraries ThirdParty
+          ls -lh "$GITHUB_WORKSPACE"/AyuBuild-libs-*.tar.zst
+
+      - name: Upload libraries artifact.
+        if: github.event_name == 'push' || inputs.export_libs
+        uses: actions/upload-artifact@v7
+        with:
+          name: AyuBuild-libs-${{ env.PREPARE_HASH }}
+          path: AyuBuild-libs-*.tar.zst
+          compression-level: 0
+          retention-days: 14
 
       - name: Build AyuGram (Release, arm64).
         run: |
-          cd AyuGramDesktop/Telegram
+          cd "$B/AyuGramDesktop/Telegram"
           ./configure.sh \
             -D CMAKE_CONFIGURATION_TYPES=Release \
             -D CMAKE_OSX_ARCHITECTURES=arm64 \
@@ -84,11 +115,28 @@ jobs:
             -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627 \
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON \
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
-          cmake --build ../out --config Release --parallel
+          set -o pipefail
+          cmake --build ../out --config Release --parallel 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+      - name: Collect compile errors.
+        if: failure()
+        run: |
+          [ -f build.log ] && grep -E "error:|Error |fatal error|ld: |Undefined symbols" build.log | sort -u | head -400 > compile-errors.txt || true
+          wc -l compile-errors.txt 2>/dev/null || true
+
+      - name: Upload compile errors.
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: compile-errors
+          path: |
+            compile-errors.txt
+            build.log
+          retention-days: 7
 
       - name: Package.
         run: |
-          cd AyuGramDesktop/out/Release
+          cd "$B/AyuGramDesktop/out/Release"
           VERSION=$(defaults read "$PWD/AyuGram.app/Contents/Info" CFBundleShortVersionString)
           echo "VERSION=$VERSION" >> $GITHUB_ENV
           ditto -c -k --keepParent AyuGram.app "$GITHUB_WORKSPACE/AyuGram-macos-arm64.zip"
