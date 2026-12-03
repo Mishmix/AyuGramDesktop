@@ -8,7 +8,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "wallet/wallet_api.h"
 
 #include "apiwrap.h"
-#include "main/main_app_config.h"
 #include "main/main_session.h"
 #include "mtproto/mtproto_config.h"
 
@@ -161,9 +160,6 @@ void Api::cancelRequest(mtpRequestId requestId) {
 }
 
 MTP::ShiftedDcId Api::shiftedDcId() const {
-	if (!_session->appConfig().walletAvailable()) {
-		return 0;
-	}
 	const auto dcId = _session->serverConfig().webFileDcId;
 	if (dcId <= 0 || dcId >= MTP::kDcShift) {
 		return 0;

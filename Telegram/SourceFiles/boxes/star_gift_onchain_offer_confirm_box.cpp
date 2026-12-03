@@ -458,9 +458,8 @@ rpl::producer<TextWithEntities> OnchainOfferInsufficientText() {
 }
 
 void ShowOnchainOfferAddFunds(not_null<Main::Session*> session) {
-	if (const auto panel = Wallet::ShowWallet(session)) {
-		Wallet::ShowWalletReceiveBox(session, panel->uiShow());
-	}
+	const auto panel = Wallet::ShowWallet(session);
+	Wallet::ShowWalletReceiveBox(session, panel->uiShow());
 }
 
 base::weak_qptr<GenericBox> ShowOnchainGiftOfferConfirmBox(

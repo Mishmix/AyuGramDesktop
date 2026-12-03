@@ -304,7 +304,7 @@ QString AppConfig::oldWalletBotUsername() const {
 }
 
 bool AppConfig::walletAvailable() const {
-	return false;
+	return get<bool>(u"wallet_available"_q, true);
 }
 
 int AppConfig::storiesAlbumLimit() const {

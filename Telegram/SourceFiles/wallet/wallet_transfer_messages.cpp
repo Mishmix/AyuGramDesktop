@@ -16,7 +16,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history.h"
 #include "history/history_item.h"
 #include "history/history_item_components.h"
-#include "main/main_app_config.h"
 #include "main/main_session.h"
 #include "wallet/wallet_address.h"
 #include "wallet/wallet_session.h"
@@ -43,9 +42,6 @@ namespace {
 
 TransferMessages::TransferMessages(not_null<Main::Session*> session)
 : _session(session) {
-	if (!session->appConfig().walletAvailable()) {
-		return;
-	}
 	_session->data().itemIdChanged(
 	) | rpl::on_next([=](Data::Session::IdChange change) {
 		for (auto &entry : _entries) {

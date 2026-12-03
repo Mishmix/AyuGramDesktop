@@ -10,7 +10,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_changes.h"
 #include "data/data_star_gift.h"
 #include "data/data_user.h"
-#include "main/main_app_config.h"
 #include "main/main_session.h"
 #include "mtproto/mtproto_response.h"
 #include "storage/storage_account.h"
@@ -114,9 +113,6 @@ constexpr auto kCardDecorationHintDonePref = "wallet_card_drag_hint_hidden"_cs;
 OwnCard::OwnCard(not_null<Main::Session*> session)
 : _session(session)
 , _api(&session->mtp()) {
-	if (!session->appConfig().walletAvailable()) {
-		return;
-	}
 	session->changes().peerFlagsValue(
 		session->user(),
 		Data::PeerUpdate::Flag::WalletCard
@@ -129,9 +125,7 @@ OwnCard::~OwnCard() = default;
 
 bool OwnCard::ready() const {
 	const auto card = _session->user()->walletCard();
-	return _session->appConfig().walletAvailable()
-		&& card
-		&& card->stickersComplete;
+	return card && card->stickersComplete;
 }
 
 bool OwnCard::contains(const QString &address) const {
@@ -152,9 +146,6 @@ rpl::producer<OwnCardFailure> OwnCard::failures() const {
 }
 
 void OwnCard::applyFullUserCard(std::optional<Data::WalletCard> card) {
-	if (!_session->appConfig().walletAvailable()) {
-		return;
-	}
 	const auto self = _session->user();
 	const auto current = self->walletCard();
 	// Profile reads can lag behind a successful card mutation.

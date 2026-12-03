@@ -27,7 +27,7 @@ namespace Wallet {
 
 struct TonConnectLink;
 
-Ui::SeparatePanel *ShowWallet(not_null<Main::Session*> session);
+not_null<Ui::SeparatePanel*> ShowWallet(not_null<Main::Session*> session);
 
 void CloseWallet(not_null<Main::Session*> session);
 

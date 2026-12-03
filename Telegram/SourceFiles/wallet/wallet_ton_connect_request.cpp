@@ -2167,7 +2167,7 @@ void TonConnectRequests::Flow::closeWithTransfer() {
 	const auto single = transfer && (transfer->messages.size() == 1);
 	finish();
 	const auto panel = ShowWallet(session);
-	if (panel && single) {
+	if (single) {
 		ShowSubmittedTransfer(
 			Main::MakeSessionShow(panel->uiShow(), session),
 			operationId);

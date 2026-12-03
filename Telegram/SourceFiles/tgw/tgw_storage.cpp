@@ -507,9 +507,14 @@ void StartStorage(not_null<Main::Session*> session) {
 	if (sessions.contains(session)) {
 		return;
 	}
+	const auto folder = StorageFolder(&session->account());
+	auto key = session->local().peekLegacyLocalKey();
 	const auto store = sessions.emplace(
 		session,
 		std::make_unique<Store>()).first->second.get();
+	if (key) {
+		store->disk.emplace(folder, std::move(key), session->uniqueId());
+	}
 	store->writeTimer.setCallback([=] {
 		WriteAll(session);
 	});
@@ -692,6 +697,8 @@ void EraseStorage(not_null<Main::Account*> account) {
 	const auto store = (i != end(sessions)) ? i->second.get() : nullptr;
 	if (store && store->disk) {
 		store->disk->erase();
+	} else {
+		EraseStorageFolder(StorageFolder(account));
 	}
 	if (store) {
 		store->writeTimer.cancel();

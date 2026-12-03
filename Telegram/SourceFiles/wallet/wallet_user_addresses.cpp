@@ -11,7 +11,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/flat_set.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
-#include "main/main_app_config.h"
 #include "main/main_session.h"
 #include "mtproto/mtproto_response.h"
 #include "wallet/wallet_address.h"
@@ -289,13 +288,10 @@ UserAddress UserAddresses::known(UserId id) const {
 }
 
 bool UserAddresses::unavailable() const {
-	return !_session->appConfig().walletAvailable() || _unavailable.current();
+	return _unavailable.current();
 }
 
 rpl::producer<bool> UserAddresses::unavailableValue() const {
-	if (!_session->appConfig().walletAvailable()) {
-		return rpl::single(true);
-	}
 	return _unavailable.value();
 }
 

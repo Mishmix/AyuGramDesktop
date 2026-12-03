@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/localstorage.h"
 #include "storage/storage_account.h"
 #include "storage/storage_domain.h"
+#include "wallet/wallet_unlock.h"
 #include "wallet/wallet_vault.h"
 #include "window/notifications_manager.h"
 #include "window/window_controller.h"
@@ -86,6 +87,7 @@ Storage::StartResult Domain::startWith(
 	const auto result = _local->start(std::move(derived));
 	if (result == Storage::StartResult::Success) {
 		activateAfterStarting();
+		Wallet::DropUnusedPasscode();
 		crl::on_main(&Core::App(), [=] { suggestExportIfNeeded(); });
 	} else {
 		Assert(!started());
@@ -527,6 +529,13 @@ void Domain::removeRedundantAccounts() {
 	if (!removePasscodeIfEmpty() && _accounts.size() != was) {
 		scheduleWriteAccounts();
 		_accountsChanges.fire({});
+	}
+	// Session teardown already removed the logged-out account's live keyring
+	// membership, including when its window keeps the account in the list.
+	// The last-logout case retains its checked clear and retry route, and
+	// passcodeRemovalAuthorized() stays true until that clear has landed.
+	if (!passcodeRemovalAuthorized()) {
+		Wallet::DropUnusedPasscode();
 	}
 }
 

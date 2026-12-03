@@ -79,7 +79,7 @@ void Rates::setCurrency(const QString &code) {
 }
 
 void Rates::ensureStarted() {
-	if (_started || !_session->appConfig().walletAvailable()) {
+	if (_started) {
 		return;
 	}
 	_started = true;

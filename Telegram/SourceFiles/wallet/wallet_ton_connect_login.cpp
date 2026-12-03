@@ -12,7 +12,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/session/session_show.h"
 #include "main/main_account.h"
-#include "main/main_app_config.h"
 #include "main/main_session.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/buttons.h"
@@ -75,7 +74,7 @@ void PreloadTonConnectLoginWallet(
 		not_null<Main::Session*> session,
 		Fn<void()> done,
 		Fn<void()> lost) {
-	if (!session->appConfig().walletAvailable() || WalletStateKnown(session)) {
+	if (WalletStateKnown(session)) {
 		done();
 		return;
 	}
@@ -637,9 +636,6 @@ void TonConnectLoginSection::setBusy(bool busy) {
 base::weak_ptr<TonConnectLoginSection> AddTonConnectLoginSection(
 		not_null<Ui::VerticalLayout*> container,
 		TonConnectLoginArgs &&args) {
-	if (!args.session->appConfig().walletAvailable()) {
-		return nullptr;
-	}
 	const auto inner = container->add(
 		object_ptr<Ui::VerticalLayout>(container));
 	const auto section = inner->lifetime().make_state<TonConnectLoginSection>(

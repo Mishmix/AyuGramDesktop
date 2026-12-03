@@ -16380,9 +16380,7 @@ void ShowTransactionDetails(
 		rpl::producer<> originInvalidated,
 		Fn<void()> openWallet,
 		Ui::LayerOptions options) {
-	if (!show
-		|| !show->valid()
-		|| !show->session().appConfig().walletAvailable()
+	if (!show || !show->valid()
 		|| (originCurrent && !originCurrent())) {
 		return;
 	}
@@ -16424,8 +16422,7 @@ void ShowSubmittedTransfer(
 }
 
 bool ShowFirstGramsIfPending(std::shared_ptr<Main::SessionShow> show) {
-	if (!show || !show->valid()
-		|| !show->session().appConfig().walletAvailable()) {
+	if (!show || !show->valid()) {
 		return false;
 	}
 	const auto session = &show->session();

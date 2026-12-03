@@ -28,7 +28,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "lang/lang_tag.h"
 #include "main/main_session.h"
-#include "main/main_app_config.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/controls/table_rows.h"
 #include "ui/layers/generic_box.h"
@@ -756,9 +755,8 @@ auto AddGiftOnchainInsufficientBlock(
 		style::al_top);
 	deposit->setTextTransform(Ui::RoundButtonTextTransform::NoTransform);
 	deposit->setClickedCallback([=] {
-		if (const auto panel = Wallet::ShowWallet(session)) {
-			Wallet::ShowWalletReceiveBox(session, panel->uiShow());
-		}
+		const auto panel = Wallet::ShowWallet(session);
+		Wallet::ShowWalletReceiveBox(session, panel->uiShow());
 	});
 	wrap->hide(anim::type::instant);
 	return wrap;
@@ -851,9 +849,6 @@ void ConfirmSaleBox(
 void ShowGiftOnchainOfferReview(
 		not_null<Window::SessionController*> controller,
 		FullMsgId itemId) {
-	if (!controller->session().appConfig().walletAvailable()) {
-		return;
-	}
 	const auto terms = LookupOfferTerms(&controller->session(), itemId);
 	if (!terms) {
 		return;

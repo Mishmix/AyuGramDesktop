@@ -312,7 +312,7 @@ void ShowBoughtGift(
 		return;
 	}
 	const auto panel = Wallet::ShowWallet(session);
-	if (panel && identity) {
+	if (identity) {
 		FollowCollectibles(panel, &session->wallet(), *identity);
 	}
 }
@@ -484,9 +484,8 @@ void OnchainPurchase::addFunds() {
 		return;
 	}
 	const auto session = _session;
-	if (const auto panel = Wallet::ShowWallet(session)) {
-		Wallet::ShowWalletReceiveBox(session, panel->uiShow());
-	}
+	const auto panel = Wallet::ShowWallet(session);
+	Wallet::ShowWalletReceiveBox(session, panel->uiShow());
 }
 
 bool OnchainPurchase::current() const {

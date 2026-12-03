@@ -10,7 +10,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/application.h"
 #include "gram/api/gram_api_request.h"
 #include "main/main_account.h"
-#include "main/main_app_config.h"
 #include "main/main_domain.h"
 #include "main/main_session.h"
 #include "storage/serialize_common.h"
@@ -1227,9 +1226,6 @@ Engine::Engine(not_null<Main::Session*> session, not_null<Api*> api)
 	base::make_weak(this),
 	session,
 	_vault)) {
-	if (!session->appConfig().walletAvailable()) {
-		return;
-	}
 	_vault->registerAccount(*session);
 	session->account().sessionChanges(
 	) | rpl::filter([](Main::Session *current) {
@@ -1247,9 +1243,7 @@ Engine::~Engine() {
 	_statuslessHost->close();
 	_platformHost->close();
 	_lifetime.destroy();
-	if (_session->appConfig().walletAvailable()) {
-		_vault->unregisterAccount(_accountId);
-	}
+	_vault->unregisterAccount(_accountId);
 	if (_localWorker) {
 		{
 			auto lock = std::lock_guard(_localWorker->mutex);

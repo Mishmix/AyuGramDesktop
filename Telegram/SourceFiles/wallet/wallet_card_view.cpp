@@ -16,7 +16,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
-#include "main/main_app_config.h"
 #include "ui/controls/ton_common.h"
 #include "ui/effects/layer_backdrop.h"
 #include "ui/layers/layer_widget.h"
@@ -1836,7 +1835,6 @@ void ShowCardView(
 		not_null<UserData*> user,
 		not_null<Info::Profile::BalancePill*> origin) {
 	if (&user->session() != &controller->session()
-		|| !user->session().appConfig().walletAvailable()
 		|| !user->walletCard()
 		|| ControllersWithView().contains(controller)) {
 		return;

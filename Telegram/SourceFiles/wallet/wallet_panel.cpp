@@ -67,10 +67,7 @@ namespace {
 
 } // namespace
 
-Ui::SeparatePanel *ShowWallet(not_null<Main::Session*> session) {
-	if (!Available(session)) {
-		return nullptr;
-	}
+not_null<Ui::SeparatePanel*> ShowWallet(not_null<Main::Session*> session) {
 	auto &wallet = session->wallet();
 	wallet.tonConnect().refreshSessions();
 	RefreshOwnCard(session);
@@ -163,9 +160,8 @@ void OpenTransferLink(
 		return;
 	}
 	const auto session = &controller->session();
-	if (const auto panel = ShowWallet(session)) {
-		ShowTransferLink(Main::MakeSessionShow(panel->uiShow(), session), url);
-	}
+	const auto panel = ShowWallet(session);
+	ShowTransferLink(Main::MakeSessionShow(panel->uiShow(), session), url);
 }
 
 void OpenSendGramsLink(
@@ -179,7 +175,7 @@ void OpenSendGramsLink(
 	}
 	const auto session = &controller->session();
 	const auto panel = ShowWallet(session);
-	if (!panel || to.isEmpty()) {
+	if (to.isEmpty()) {
 		return;
 	}
 	ShowSendToLinkRecipient(
@@ -265,11 +261,7 @@ void OpenSendMoney(
 void OpenTonConnectLink(
 		not_null<Window::SessionController*> controller,
 		const TonConnectLink &link) {
-	const auto session = &controller->session();
-	if (!Available(session)) {
-		return;
-	}
-	auto &tonConnect = session->wallet().tonConnect();
+	auto &tonConnect = controller->session().wallet().tonConnect();
 	if (link.kind == TonConnectLinkKind::OpenPending) {
 		tonConnect.requests().openPending(controller, link.clientId);
 	} else if (link.kind == TonConnectLinkKind::Connect) {
@@ -282,10 +274,9 @@ void OpenTonConnectLink(
 void OpenTonConnectRequest(
 		not_null<Window::SessionController*> controller,
 		FullMsgId itemId) {
-	const auto session = &controller->session();
-	if (Available(session)) {
-		session->wallet().tonConnect().requests().open(controller, itemId);
-	}
+	controller->session().wallet().tonConnect().requests().open(
+		controller,
+		itemId);
 }
 
 std::shared_ptr<Main::SessionShow> TonConnectBoxShow(

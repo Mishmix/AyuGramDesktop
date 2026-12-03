@@ -18,7 +18,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item_components.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
-#include "main/main_app_config.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/layers/generic_box.h"
 #include "wallet/wallet_content.h"
@@ -283,9 +282,7 @@ void WithdrawalFailed(
 void WithdrawOnchainGiftOffer(
 		std::shared_ptr<ChatHelpers::Show> show,
 		FullMsgId itemId) {
-	if (!show
-		|| !show->valid()
-		|| !show->session().appConfig().walletAvailable()) {
+	if (!show || !show->valid()) {
 		return;
 	}
 	const auto session = &show->session();

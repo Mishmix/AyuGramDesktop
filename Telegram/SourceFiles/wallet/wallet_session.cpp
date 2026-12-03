@@ -2216,10 +2216,6 @@ Session::Session(not_null<Main::Session*> session)
 , _walletAvailable(session->appConfig().walletAvailable())
 , _transferMinNanos(TransferMinNanos(session))
 , _servedClaims(std::make_unique<ServedClaims>()) {
-	if (!_walletAvailable) {
-		_presence = Presence::Unavailable;
-		return;
-	}
 	vault().protectionChanges() | rpl::on_next([=] {
 		updateDeviceCustodyState(true);
 	}, _lifetime);
@@ -2342,7 +2338,7 @@ void Session::setPanel(std::unique_ptr<Ui::SeparatePanel> panel) {
 }
 
 void Session::ensureLoaded() {
-	if (!_walletAvailable || _loaded) {
+	if (_loaded) {
 		return;
 	}
 	_loaded = true;
@@ -2452,12 +2448,6 @@ void Session::refreshState() {
 void Session::requestState(
 		Fn<void(const MTPWalletState &)> done,
 		Fn<void()> fail) {
-	if (!_walletAvailable) {
-		if (fail) {
-			fail();
-		}
-		return;
-	}
 	if (done) {
 		_stateApi.request(base::take(_stateRequestId)).cancel();
 	}
@@ -2539,7 +2529,7 @@ rpl::producer<GaslessTerms> Session::gaslessTermsValue() {
 }
 
 void Session::refreshGaslessInfo(bool force) {
-	if (!_walletAvailable || _gaslessRefreshing) {
+	if (_gaslessRefreshing) {
 		return;
 	}
 	const auto weak = base::make_weak(_engine.get());
@@ -8026,9 +8016,6 @@ void Session::debugRestoreNetworkState() {
 #endif
 
 void Session::startPolling() {
-	if (!_walletAvailable) {
-		return;
-	}
 	++_pollingCount;
 	updatePollingState();
 	refreshStaleHistory();
@@ -8042,9 +8029,6 @@ void Session::stopPolling() {
 }
 
 void Session::updatePollingState() {
-	if (!_walletAvailable) {
-		return;
-	}
 	const auto wanted = (_pollingCount > 0)
 		|| _pending
 		|| _sendUnresolved
