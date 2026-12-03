@@ -4,7 +4,9 @@ AyuGram Desktop + the newest Telegram Desktop release + owner patches, for macOS
 Owner: Mikhail. This folder is the fork's own tooling; AyuGram/Telegram never touch it, so it never conflicts.
 
 ## Sources and branches
-- `ayugram` = AyuGram/AyuGramDesktop (`dev`) — features. `tdesktop` = telegramdesktop/tdesktop — release tags `vX.Y.Z`.
+- `ayugram` = AyuGram/AyuGramDesktop (`dev`) — features. `tdesktop` = telegramdesktop/tdesktop — release tags fetched
+  as `tdesktop/vX.Y.Z` (AyuGram tags its releases with the same `vX.Y.Z` names on other commits; `fork/sync.sh`
+  configures the remotes). Working copy: `/Users/Shared/AyuBuild/AyuGramDesktop` (internal disk).
 - `origin` = Mishmix/AyuGramDesktop. Forked submodules: Mishmix/lib_ui, codegen, lib_tl, lib_icu (`.gitmodules`).
 - `dev` — fork mainline. Upstream merges land via `codex/merge-<ver>` (or `merge/<ver>`) branches, own features via
   `mine/<feature>`; both merge into `dev` after review.
@@ -14,12 +16,12 @@ Owner: Mikhail. This folder is the fork's own tooling; AyuGram/Telegram never to
 
 ## Update to a new Telegram Desktop release (fast path)
 1. `fork/sync.sh` — prints new stable tdesktop tag / new AyuGram commits (exit 0 = something to merge).
-2. Branch from `dev`, `git merge <tag>`; in forked submodules merge the commit the tag pins (`upstream` remote =
+2. Branch from `dev`, `git merge tdesktop/vX.Y.Z`; in forked submodules merge the commit the tag pins (`upstream` remote =
    desktop-app/<name>). Point releases (7.4.6 -> 7.4.7) are usually conflict-free; big ones go to Codex
    (`codex-do -e ultra -f <brief>`; templates in `fork/briefs/`).
    Brief rule learned on 7.4.7: official upstream code is trusted and wins; only third-party forks are untrusted.
    Without that line Codex kept 7.2.9 storage/MTProto and disabled Wallet.
-3. Gate: `fork/upstream-deviation-check.sh <tag> dev HEAD` must print OK. It lists files that differ from the tag
+3. Gate: `fork/upstream-deviation-check.sh tdesktop/vX.Y.Z <base-before-merge> HEAD` must print OK. It lists files that differ from the tag
    although AyuGram never changed them = dropped/disabled upstream code. Real hook ports go to `deviation-allow.txt`.
 4. Build: push the branch -> GitHub Actions "Fork macOS build" (`.github/workflows/fork-macos.yml`, free, libraries
    cached per prepare.py hash, ~6h first time, then much faster). Local alternative: `fork/build-libs.sh` once per
