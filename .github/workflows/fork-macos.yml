@@ -78,11 +78,17 @@ jobs:
           cd "$B"
           ./AyuGramDesktop/Telegram/build/prepare/mac.sh silent
 
-      - name: Trim libraries (keep only what linking needs).
+      - name: Trim libraries (drop only build intermediates).
         if: always()
         run: |
           cd "$B"
-          [ -d Libraries ] && find Libraries '(' '(' ! '(' -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -perm +111 ')' -type f ')' -o -empty ')' -delete || true
+          # The app build compiles sources from Libraries (wallet_engine, lzma, tg_owt, tde2e, crashpad...), so only
+          # object files outside Qt's installed objects-* dirs and git metadata go (prepare.py re-clones a stage whose
+          # version changes). Runs before the app build, so every build validates the trimmed tree.
+          if [ -d Libraries ]; then
+            find Libraries -type d -name .git -prune -print0 | xargs -0 -n 50 /bin/rm -rf || true
+            find Libraries -type f -name '*.o' ! -path '*/objects-*' -delete || true
+          fi
           du -sh Libraries ThirdParty 2>/dev/null || true
 
       - name: Save libraries cache.
