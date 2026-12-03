@@ -2,7 +2,7 @@
 # Local build of Telegram Desktop third-party Libraries (Qt, ffmpeg, webrtc...) with this repo's prepare.py
 # (AyuGram never changes it, so it equals upstream's). Output: <repo>/../Libraries and ../ThirdParty, ~35 GB peak.
 # Finished stages are cached; retries resume. Re-run after merging a Telegram release whose prepare.py changed.
-# Run detached from the disk it builds on: zsh -c "$(cat fork/build-libs.sh)" <repo>
+# Run detached from the disk it builds on: zsh -c "$(cat fork/build-libs.sh)" build-libs <repo>
 REPO=${1:-${0:A:h:h}}
 ROOT=${REPO:h}
 start=$(date +%s)
