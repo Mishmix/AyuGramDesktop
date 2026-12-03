@@ -11,9 +11,10 @@ Repo (internal disk): `/Users/Shared/AyuBuild/AyuGramDesktop`, branch `codex/mer
 - Builds run on GitHub Actions, workflow "Fork macOS build" (`.github/workflows/fork-macos.yml`). You may push to
   `origin codex/merge-7.4.7` and to the `codex/merge-7.4.7` branches of the forked submodules (lib_ui, codegen,
   lib_tl, lib_icu — their remotes point to Mishmix forks). Never push anywhere else, never force-push.
-- A push that changes build-relevant files starts a run on `macos-15` (arm64) automatically. If it sits in "queued"
-  for more than 20 minutes (GitHub arm64 capacity), also dispatch the Intel runner:
-  `gh workflow run "Fork macOS build" -R Mishmix/AyuGramDesktop --ref codex/merge-7.4.7 -f runner=macos-26-intel -f export_libs=false`.
+- A push that changes build-relevant files starts a run on `macos-15` (arm64) automatically. If it fails with "The job
+  was not acquired by Runner" (GitHub arm64 capacity), re-dispatch on the other arm64 image:
+  `gh workflow run "Fork macOS build" -R Mishmix/AyuGramDesktop --ref codex/merge-7.4.7 -f runner=macos-26 -f export_libs=false`.
+  Intel runners cannot build the libraries; don't use them.
   Libraries (Qt etc.) are cached per runner arch; app build takes ~1-2 h. Poll a run with
   `gh run view <id> -R Mishmix/AyuGramDesktop --json status,conclusion` every few minutes (not more often).
 - Errors of a failed run: `gh run download <id> -R Mishmix/AyuGramDesktop -n compile-errors -D <tmp>` gives

@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: macOS runner (arm64 builds arm64; Intel builds a universal app, since build-time tools must run on the host)
+        description: macOS arm64 runner (Intel hosts can't build the libraries - libjxl gets -march=x86-64 on the arm64 slice)
         type: choice
-        options: [macos-15, macos-26, macos-26-intel, macos-15-intel]
+        options: [macos-15, macos-26]
         default: macos-15
       export_libs:
         description: Upload prebuilt Libraries + ThirdParty as an artifact
