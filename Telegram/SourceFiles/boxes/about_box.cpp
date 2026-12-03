@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "window/window_session_controller.h"
+#include "data/data_chat_participant_status.h"
 #include "window/window_session_controller_link_info.h"
 
 
