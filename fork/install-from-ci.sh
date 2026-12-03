@@ -11,7 +11,9 @@ RUN=$(gh run list -R $REPO --workflow "Fork macOS build" --branch "$BRANCH" --st
 [[ -n "$RUN" ]] || { echo "no successful CI build on $BRANCH"; exit 1; }
 echo "CI build: $RUN"
 W=$(mktemp -d)
-gh run download ${RUN%% *} -R $REPO -n AyuGram-macos-arm64 -D "$W"
-ditto -x -k "$W/AyuGram-macos-arm64.zip" "$W/app"
+gh run download ${RUN%% *} -R $REPO -p "AyuGram-macos-*" -D "$W"
+ZIP=$(ls "$W"/AyuGram-macos-*/AyuGram-macos-arm64.zip | head -1)
+cat "${ZIP:h}/BUILD-INFO.txt" 2>/dev/null || true
+ditto -x -k "$ZIP" "$W/app"
 "$HERE/install.sh" "$W/app/AyuGram.app" "${2:-}"
 rm -rf "${W:?}"
