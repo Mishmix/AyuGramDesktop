@@ -13,7 +13,7 @@ T=$(mktemp -d)
 git diff --name-only "$MB" "$BASE" | sort > "$T/ours"
 git diff --name-only "$TAG" "$HEADREF" | sort > "$T/dev"
 # Repo housekeeping AyuGram deletes on every merge (agent configs, upstream CI) is not code.
-comm -13 "$T/ours" "$T/dev" | grep -vE '^\.(agents|github|claude|grok)/' > "$T/unexplained" || true
+comm -13 "$T/ours" "$T/dev" | grep -vE '^(\.(agents|github|claude|grok)|fork)/' > "$T/unexplained" || true
 # Allow-list: AyuGram hooks deliberately re-implemented on new upstream files (one path per line, # comments).
 ALLOW=${ALLOW:-${0:A:h}/deviation-allow.txt}
 [[ -f $ALLOW ]] && grep -vE '^\s*(#|$)' "$ALLOW" | sort > "$T/allow" || : > "$T/allow"
