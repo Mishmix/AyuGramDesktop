@@ -1,0 +1,35 @@
+# AyuGram Desktop 7.5.0 — merge notes (lead, 2026-12-04)
+
+Branch `merge-7.5.0` = `codex/merge-7.4.7` + tag v7.5.0 (284 upstream commits, 641 files). Done by the lead without
+Codex. lib_ui: Mishmix/lib_ui `merge-7.5.0` (4 upstream commits, no conflicts). Other changed submodules
+(lib_base, lib_webrtc, lib_webview, tgcalls, twidget, widget-sandbox, cmake) take the tag pins.
+Gate `upstream-deviation-check.sh v7.5.0 merge-7.5.0^1 HEAD`: OK.
+
+## Conflict resolutions (48 files)
+- Repo metadata AyuGram deleted (.agents, .claude, upstream .github workflows, snap): stay deleted. AGENTS.md,
+  README.md: AyuGram's. winrc + version.h: AyuGram branding, version 7.5.0 (`AppVersionStr` "7.5" like upstream).
+- 7.5 adds a global "send silently by default" (`SendOptions::silent` is now `std::optional<bool>`,
+  `sendSilent()`, `AddAlternateSendAction`). AyuGram ghost "send without sound" now feeds it:
+  `ShouldSendSilent` = explicit choice, else ghost || global default; the send menu passes `silentByDefault=true`
+  when ghost is on, so the alternate action reads "Just send" and sends with sound.
+- Voice/round send: AyuGram confirmation box wraps upstream's new path (`voiceSendRefused()` checked before the box,
+  `grabSendAnimationCache` + `applyListenTrimForResume` inside it). Key handling also ignores keys while
+  `_settingsBox` or live dictation text handles them.
+- Deleted messages: upstream `History::rememberDeletedMessage` (renamed `_unknownDeletedMessages`) is called in
+  both branches; AyuGram still keeps savable deleted items (`processMessageDelete`) and removes Ayu-deleted ones locally.
+- apiwrap: `sendMessage(…, finished, commandOnly)` keeps ghost scheduling + pseudo reply; forwarding exemption
+  keeps `report(false)`; StartBot keeps `markAsOnline` + `report(true)`. Similar channels: Ayu collapse setting, and
+  upstream skips loading them for news channels.
+- data_channel.h: upstream `InNews = 1<<49` next to `AyuNoForwards = 1<<63`. Context menu: Ayu actions +
+  `AddPostLinkAction(menu, request, list)`. Media viewer: AyuGram's "save anything" kept. Window title: upstream
+  `hideChatName`/`applyTitle` with "AyuGram". Premium star: upstream StarParticles not created (AyuGram removed the
+  animation). CMake: upstream test-harness webrtc link line + `ayugram::lib_icu` and the Ayu file list.
+
+## Libraries
+prepare.py changed: opus 1.5.2 -> 1.6.1 tarball (+DRED), dependent stages (cache_keys/opus), openal-soft, tg_owt,
+tlottie/wallet-engine fetch v4, new `tinyasr` and `tinylid` (on-device dictation). Qt unchanged. The Rust
+`MACOSX_DEPLOYMENT_TARGET=11.0` line survived the merge.
+
+## To verify at runtime (on top of the 7.4.7 checklist)
+Ghost "send without sound" vs the new 7.5 silent default, voice send confirmation + trim, dictation, News section,
+deleted-message saving in channels that appear in News.

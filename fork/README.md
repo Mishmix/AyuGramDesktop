@@ -15,6 +15,9 @@ Owner: Mikhail. This folder is the fork's own tooling; AyuGram/Telegram never to
   a plain push of 2-3k upstream commits gets "remote hung up".
 
 ## Update to a new Telegram Desktop release (fast path)
+0. A daily Pult watcher (`pult-watch list`, "AyuGram: новый Telegram Desktop", condition `fork/release-watch.sh`
+   run from the internal mirror) starts a fresh session with the update brief when a stable release is not on dev
+   and has no `merge-<version>` branch yet. Name update branches `merge-X.Y.Z` (no CI trigger, watcher sees them).
 1. `fork/sync.sh` — prints new stable tdesktop tag / new AyuGram commits (exit 0 = something to merge).
 2. Branch from `dev`, `git merge tdesktop/vX.Y.Z`; in forked submodules merge the commit the tag pins (`upstream` remote =
    desktop-app/<name>). Point releases (7.4.6 -> 7.4.7) are usually conflict-free; big ones go to Codex
