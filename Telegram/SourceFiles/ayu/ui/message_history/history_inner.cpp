@@ -336,8 +336,9 @@ InnerWidget::InnerWidget(
 								  const Data::Session::ItemVisibilityQuery &query)
 								  {
 									  if (const auto view = viewForItem(query.item)) {
-										  auto top = itemTop(view);
-										  if (top >= 0
+										  const auto top = itemTop(view);
+										  if ((!query.view || query.view == view)
+										      && top >= 0
 											  && top + view->height() > _visibleTop
 											  && top < _visibleBottom) {
 											  *query.isVisible = true;
@@ -650,6 +651,10 @@ QString InnerWidget::elementAuthorRank(not_null<const Element*> view) {
 
 bool InnerWidget::elementHideTopicButton(not_null<const Element*> view) {
 	return false;
+}
+
+HistoryView::GramReadLine *InnerWidget::elementGramReadLine() {
+	return nullptr;
 }
 
 void InnerWidget::saveState(not_null<SectionMemento*> memento) {
