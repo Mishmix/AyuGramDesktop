@@ -46,3 +46,11 @@ Owner: Mikhail. This folder is the fork's own tooling; AyuGram/Telegram never to
 - T7 USB drive drops off under sustained heavy writes (seen 4x on 2026-12-03, together with network): don't build
   there; use CI. brew `wget` must be linked (`brew link wget`) or prepare.py fails at the rust stage.
 - DNS blips kill prepare.py mid-clone; stages are cached, re-run resumes.
+- GitHub's free arm64 macOS runners (3 cores, 7 GB RAM, ~14 GB free disk) can't build the app: Libraries alone are
+  ~10 GB, the Release compile stalled after 6 h. The workflow frees disk first, but the real path is a local build on
+  the M3 Pro (Libraries ~1-2 h once, app ~1 h, incremental after). CI arm64 runners are often not acquired at US peak.
+- macOS 27 + Xcode 27.2 ld: dylibs linked for macOS >= 12 can get a mis-aligned LINKEDIT string pool that dyld
+  refuses ("can't find crate" for Rust proc-macros). The Rust stage in prepare.py exports
+  MACOSX_DEPLOYMENT_TARGET=11.0 for that reason; re-apply after taking a new upstream prepare.py if it is lost.
+- Owner's Mac may be on an iPhone hotspot (172.20.10.x): slow and metered. Prefer building over downloading
+  the 10 GB libraries artifact. Samsung T7 on a flaky cable falls back to USB 2.0 (480 Mb/s) and drops under load.
