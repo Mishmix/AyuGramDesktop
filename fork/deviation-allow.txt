@@ -6,3 +6,5 @@ Telegram/SourceFiles/info/profile/info_profile_pills.cpp
 Telegram/SourceFiles/info/profile/info_profile_top_bar.style
 # Linux desktop entry: AyuGram identity (irrelevant for macOS builds)
 lib/xdg/org.telegram.desktop.desktop
+# macOS 27 + Xcode 27.2: Rust stage linked for 11.0 (dyld rejects 12.0+ proc-macro dylibs), see fork/README.md
+Telegram/build/prepare/prepare.py
