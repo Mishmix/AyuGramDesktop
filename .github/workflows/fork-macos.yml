@@ -5,6 +5,7 @@
 # when the job fails or times out, so a first run that hits the 6h limit resumes on the next run.
 # Output: artifact "AyuGram-macos-arm64" (zip of AyuGram.app, unsigned; install with fork/install-from-ci.sh).
 name: Fork macOS build
+run-name: "Fork macOS build: ${{ inputs.config || 'Release' }} on ${{ inputs.runner || 'macos-15' }}"
 
 on:
   workflow_dispatch:
