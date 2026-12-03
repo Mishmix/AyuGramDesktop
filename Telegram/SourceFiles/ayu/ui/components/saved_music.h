@@ -6,57 +6,23 @@
 // Copyright @Radolyn, 2026
 #pragma once
 
-#include "ui/widgets/buttons.h"
+#include <QtGui/QColor>
+#include <QtGui/QImage>
 
-namespace Ui {
-class FlatLabel;
-} // namespace Ui
-
-namespace Data {
-class DocumentMedia;
-}
+class DocumentData;
 
 namespace Info::Profile {
 
-struct MusicButtonData;
-
-struct ResultCover
-{
-	QPixmap pix;
-	QColor bg;
-	bool noCover;
+struct AyuMusicCover {
+	QImage image;
+	std::optional<QColor> background;
 };
 
-class AyuMusicButton final : public Ui::RippleButton
-{
-public:
-	AyuMusicButton(QWidget *parent, MusicButtonData data, std::optional<QColor> overrideBg, Fn<void()> handler);
-	~AyuMusicButton();
-
-	void updateData(MusicButtonData data);
-
-	rpl::producer<> onReady() const {
-		return _onReady.events();
-	}
-
-private:
-	void downloadAndMakeCover(FullMsgId msgId);
-	void makeCover();
-
-	void paintEvent(QPaintEvent *e) override;
-	int resizeGetHeight(int newWidth) override;
-
-	std::unique_ptr<Ui::FlatLabel> _performer;
-	std::unique_ptr<Ui::FlatLabel> _title;
-	std::shared_ptr<Data::DocumentMedia> _mediaView;
-	std::optional<ResultCover> _currentCover;
-	rpl::event_stream<> _onReady;
-
-	QString _performerText;
-	QString _titleText;
-
-	std::optional<QColor> _overrideBg;
-
-};
+[[nodiscard]] rpl::producer<AyuMusicCover> LoadAyuMusicCover(
+	not_null<DocumentData*> document,
+	FullMsgId msgId,
+	QString performer,
+	QString title,
+	int size);
 
 } // namespace Info::Profile

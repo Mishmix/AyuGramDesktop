@@ -9,22 +9,23 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "core/application.h"
 #include "core/core_settings.h"
-#include "core/shortcuts.h"
 #include "core/crash_reports.h"
+#include "core/shortcuts.h"
+#include "data/data_changes.h"
+#include "data/data_peer_values.h" // Data::AmPremiumValue.
+#include "data/data_session.h"
+#include "data/data_user.h"
+#include "export/export_settings.h"
 #include "main/main_account.h"
 #include "main/main_session.h"
-#include "data/data_session.h"
-#include "data/data_changes.h"
-#include "data/data_user.h"
 #include "mtproto/mtproto_config.h"
 #include "mtproto/mtproto_dc_options.h"
-#include "storage/storage_domain.h"
-#include "storage/storage_account.h"
 #include "storage/localstorage.h"
-#include "export/export_settings.h"
+#include "storage/storage_account.h"
+#include "storage/storage_domain.h"
+#include "wallet/wallet_vault.h"
 #include "window/notifications_manager.h"
 #include "window/window_controller.h"
-#include "data/data_peer_values.h" // Data::AmPremiumValue.
 
 namespace Main {
 
@@ -57,16 +58,32 @@ Domain::Domain(const QString &dataName)
 	}, _lifetime);
 }
 
-Domain::~Domain() = default;
+Domain::~Domain() {
+	if (_walletKeyring) {
+		_walletKeyring->clear();
+	}
+}
+
+Wallet::VaultRuntime &Domain::walletKeyring() {
+	if (!_walletKeyring) {
+		_walletKeyring = std::make_shared<Wallet::VaultRuntime>(*this);
+	}
+	return *_walletKeyring;
+}
 
 bool Domain::started() const {
 	return !_accounts.empty();
 }
 
 Storage::StartResult Domain::start(const QByteArray &passcode) {
+	return startWith(_local->prepareOpen(passcode));
+}
+
+Storage::StartResult Domain::startWith(
+		Storage::PasscodeDerivation derived) {
 	Expects(!started());
 
-	const auto result = _local->start(passcode);
+	const auto result = _local->start(std::move(derived));
 	if (result == Storage::StartResult::Success) {
 		activateAfterStarting();
 		crl::on_main(&Core::App(), [=] { suggestExportIfNeeded(); });
@@ -76,7 +93,36 @@ Storage::StartResult Domain::start(const QByteArray &passcode) {
 	return result;
 }
 
+bool Domain::tryPasscode(
+		const QByteArray &passcode,
+		Fn<void(bool correct)> done) {
+	if (_passcodeDeriving) {
+		return false;
+	}
+	_passcodeDeriving = true;
+	const auto cold = !started();
+	Storage::DeriveOnWorker(
+		_local->prepareOpen(passcode),
+		crl::guard(this, [=](Storage::PasscodeDerivation &&derived) {
+			_passcodeDeriving = false;
+			if (Core::Quitting()) {
+				return;
+			}
+			const auto correct = (cold == started())
+				? false
+				: cold
+				? (startWith(std::move(derived))
+					== Storage::StartResult::Success)
+				: _local->checkPasscode(std::move(derived));
+			done(correct);
+		}));
+	return true;
+}
+
 void Domain::finish() {
+	if (_walletKeyring) {
+		_walletKeyring->clear();
+	}
 	_accountToActivate = -1;
 	_active.reset(nullptr);
 	base::take(_accounts);
@@ -115,6 +161,9 @@ int Domain::activeForStorage() const {
 }
 
 void Domain::resetWithForgottenPasscode() {
+	if (_walletKeyring) {
+		_walletKeyring->clear();
+	}
 	if (_accounts.empty()) {
 		_local->startFromScratch();
 		activateAfterStarting();
@@ -123,6 +172,13 @@ void Domain::resetWithForgottenPasscode() {
 			account->logOut();
 		}
 	}
+}
+
+bool Domain::finishPasscodeClearAfterReset() {
+	if (!passcodeRemovalAuthorized()) {
+		return false;
+	}
+	return clearPasscodeAfterLastLogout();
 }
 
 void Domain::activateAfterStarting() {
@@ -401,13 +457,44 @@ bool Domain::removePasscodeIfEmpty() {
 	if (Core::App().passcodeLocked()) {
 		Core::App().unlockPasscode();
 	}
-	if (!_local->hasLocalPasscode()) {
+	if (!_local->hasPasscode()) {
+		return false;
+	} else if (!clearPasscodeAfterLastLogout()) {
+		reportFailedPasscodeClear();
 		return false;
 	}
-	_local->setPasscode(QByteArray());
+	return true;
+}
+
+bool Domain::passcodeRemovalAuthorized() const {
+	return (_accounts.size() == 1)
+		&& !_active.current()->sessionExists()
+		&& _local->hasPasscode();
+}
+
+bool Domain::clearPasscodeAfterLastLogout() {
+	Expects(passcodeRemovalAuthorized());
+
+	_local->clearPasscodeAfterReset();
+	if (_local->hasPasscode()) {
+		return false;
+	}
 	Core::App().settings().setSystemUnlockEnabled(false);
 	Core::App().saveSettingsDelayed();
 	return true;
+}
+
+void Domain::reportFailedPasscodeClear() {
+	crl::on_main(this, [=] {
+		if (!passcodeRemovalAuthorized()) {
+			return;
+		}
+		if (const auto window = Core::App().activePrimaryWindow()) {
+			window->showPasscodeClearFailed(crl::guard(this, [=] {
+				return finishPasscodeClearAfterReset();
+			}));
+		}
+	});
 }
 
 void Domain::removeRedundantAccounts() {

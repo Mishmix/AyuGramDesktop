@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/audio/media_audio_capture_common.h"
 #include "ui/controls/round_video_recorder.h"
 #include "ui/effects/animations.h"
+#include "ui/layers/box_content.h"
 #include "ui/round_rect.h"
 #include "ui/rp_widget.h"
 
@@ -137,6 +138,7 @@ private:
 
 	void stop(bool send);
 	void stopRecording(StopType type, bool ttlBeforeHide = false);
+	void confirmSend(bool video, Fn<void()> send);
 	void visibilityAnimate(bool show, Fn<void()> &&callback);
 
 	void drawDuration(QPainter &p);
@@ -166,7 +168,6 @@ private:
 	[[nodiscard]] float64 showListenAnimationRatio() const;
 	[[nodiscard]] float64 activeAnimationRatio() const;
 
-	void computeAndSetLockProgress(QPoint globalPos);
 	[[nodiscard]] float64 calcLockProgress(QPoint globalPos);
 
 	[[nodiscard]] bool peekTTLState() const;
@@ -213,7 +214,8 @@ private:
 
 	base::unique_qptr<QObject> _keyFilterInRecordingState;
 
-	bool _warningShown = false;
+	Ui::BoxPointer _discardBox;
+	Ui::BoxPointer _sendConfirmBox;
 	bool _pauseInsteadSend = false;
 
 	rpl::variable<bool> _recording = false;

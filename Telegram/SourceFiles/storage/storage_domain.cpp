@@ -7,9 +7,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "storage/storage_domain.h"
 
+#include "base/openssl_help.h"
 #include "core/version.h"
 #include "storage/details/storage_file_utilities.h"
 #include "storage/serialize_common.h"
+#include "storage/storage_account.h"
 #include "mtproto/mtproto_config.h"
 #include "main/main_domain.h"
 #include "main/main_account.h"
@@ -32,6 +34,44 @@ using namespace details;
 
 } // namespace
 
+PasscodeDerivation::PasscodeDerivation(
+		const QByteArray &passcode,
+		QByteArray salt)
+: _passcode(passcode.constData(), passcode.size())
+, _salt(std::move(salt)) {
+}
+
+PasscodeDerivation::PasscodeDerivation(PasscodeDerivation &&other) noexcept
+= default;
+
+PasscodeDerivation &PasscodeDerivation::operator=(
+		PasscodeDerivation &&other) noexcept {
+	_passcode.swap(other._passcode);
+	_salt.swap(other._salt);
+	_key.swap(other._key);
+	return *this;
+}
+
+PasscodeDerivation::~PasscodeDerivation() {
+	if (!_passcode.isEmpty()) {
+		OPENSSL_cleanse(_passcode.data(), _passcode.size());
+	}
+}
+
+void PasscodeDerivation::run() {
+	if (!_salt.isEmpty()) {
+		_key = CreateLocalKey(_passcode, _salt);
+	}
+}
+
+MTP::AuthKeyPtr PasscodeDerivation::keyFor(const QByteArray &salt) const {
+	return (_key && _salt == salt) ? _key : CreateLocalKey(_passcode, salt);
+}
+
+PasscodeVerification::PasscodeVerification(quint64 nonce)
+: _nonce(nonce) {
+}
+
 Domain::Domain(not_null<Main::Domain*> owner, const QString &dataName)
 : _owner(owner)
 , _dataName(dataName) {
@@ -39,7 +79,8 @@ Domain::Domain(not_null<Main::Domain*> owner, const QString &dataName)
 
 Domain::~Domain() = default;
 
-StartResult Domain::start(const QByteArray &passcode) {
+StartResult Domain::start(PasscodeDerivation derived) {
+	const auto &passcode = derived._passcode;
 	const auto modern = startModern(passcode);
 	if (modern == StartModernResult::Success) {
 		if (_oldVersion < AppVersion) {
@@ -77,7 +118,7 @@ void Domain::startWithSingleAccount(
 
 	if (auto localKey = account->local().peekLegacyLocalKey()) {
 		_localKey = std::move(localKey);
-		encryptLocalKey(passcode);
+		encryptLocalKey(prepareNewWrap(passcode));
 		account->start(nullptr);
 	} else {
 		generateLocalKey();
@@ -100,18 +141,17 @@ void Domain::generateLocalKey() {
 	base::RandomFill(salt.data(), salt.size());
 	_localKey = CreateLocalKey(pass, salt);
 
-	encryptLocalKey(QByteArray());
+	encryptLocalKey(prepareNewWrap(QByteArray()));
 }
 
-void Domain::encryptLocalKey(const QByteArray &passcode) {
-	_passcodeKeySalt.resize(LocalEncryptSaltSize);
-	base::RandomFill(_passcodeKeySalt.data(), _passcodeKeySalt.size());
-	_passcodeKey = CreateLocalKey(passcode, _passcodeKeySalt);
+void Domain::encryptLocalKey(PasscodeDerivation derived) {
+	_passcodeKey = derived.keyFor(derived._salt);
+	_passcodeKeySalt = std::move(derived._salt);
 
 	EncryptedDescriptor passKeyData(MTP::AuthKey::kSize);
 	_localKey->write(passKeyData.stream);
 	_passcodeKeyEncrypted = PrepareEncrypted(passKeyData, _passcodeKey);
-	_hasLocalPasscode = !passcode.isEmpty();
+	_hasLocalPasscode = !derived._passcode.isEmpty();
 }
 
 Domain::StartModernResult Domain::startModern(
@@ -130,6 +170,10 @@ Domain::StartModernResult Domain::startModern(
 		return StartModernResult::Failed;
 	}
 
+	if (!keyData.stream.atEnd()) {
+		LOG(("App Error: accounts key data has an unsupported format."));
+		return StartModernResult::IncorrectPasscode;
+	}
 	if (salt.size() != LocalEncryptSaltSize) {
 		LOG(("App Error: bad salt in info file, size: %1").arg(salt.size()));
 		return StartModernResult::Failed;
@@ -213,6 +257,10 @@ Domain::StartModernResult Domain::startModern(
 }
 
 void Domain::writeAccounts() {
+	writeAccounts(false);
+}
+
+bool Domain::writeAccounts(bool sync) {
 	Expects(!_owner->accounts().empty());
 
 	const auto path = BaseGlobalPath();
@@ -220,7 +268,7 @@ void Domain::writeAccounts() {
 		QDir().mkpath(path);
 	}
 
-	FileWriteDescriptor key(ComputeKeyName(_dataName), path);
+	FileWriteDescriptor key(ComputeKeyName(_dataName), path, sync);
 	key.writeData(_passcodeKeySalt);
 	key.writeData(_passcodeKeyEncrypted);
 
@@ -235,6 +283,7 @@ void Domain::writeAccounts() {
 	}
 	keyData.stream << qint32(_owner->activeForStorage());
 	key.writeEncrypted(keyData, _localKey);
+	return key.finish();
 }
 
 void Domain::startFromScratch() {
@@ -243,22 +292,105 @@ void Domain::startFromScratch() {
 		std::make_unique<Main::Account>(_owner, _dataName, 0));
 }
 
-bool Domain::checkPasscode(const QByteArray &passcode) const {
+PasscodeDerivation Domain::prepareOpen(const QByteArray &passcode) const {
+	return PasscodeDerivation(passcode, _passcodeKeySalt);
+}
+
+PasscodeDerivation Domain::prepareNewWrap(const QByteArray &passcode) const {
+	auto salt = QByteArray(LocalEncryptSaltSize, Qt::Uninitialized);
+	base::RandomFill(salt.data(), salt.size());
+	return PasscodeDerivation(passcode, std::move(salt));
+}
+
+bool Domain::checkPasscode(PasscodeDerivation derived) const {
 	Expects(!_passcodeKeySalt.isEmpty());
 	Expects(_passcodeKey != nullptr);
 
-	const auto checkKey = CreateLocalKey(passcode, _passcodeKeySalt);
-	return checkKey->equals(_passcodeKey);
+	return derived.keyFor(_passcodeKeySalt)->equals(_passcodeKey);
 }
 
-void Domain::setPasscode(const QByteArray &passcode) {
+std::optional<PasscodeVerification> Domain::verifyPasscode(
+		const QByteArray &passcode) {
+	return verifyPasscode(prepareOpen(passcode));
+}
+
+std::optional<PasscodeVerification> Domain::verifyPasscode(
+		PasscodeDerivation derived) {
+	if (!checkPasscode(std::move(derived))) {
+		return std::nullopt;
+	}
+	do {
+		_verificationNonce = base::RandomValue<quint64>();
+	} while (!_verificationNonce);
+	return PasscodeVerification(_verificationNonce);
+}
+
+SetPasscodeResult Domain::setPasscode(
+		const QByteArray &passcode,
+		PasscodeVerification verification) {
+	return setPasscode(prepareNewWrap(passcode), verification);
+}
+
+SetPasscodeResult Domain::setPasscode(
+		PasscodeDerivation derived,
+		PasscodeVerification verification) {
+	const auto nonce = std::exchange(_verificationNonce, 0);
+	if (_hasLocalPasscode && (!nonce || nonce != verification._nonce)) {
+		return SetPasscodeResult::NeedsVerification;
+	}
+	return storePasscode(std::move(derived))
+		? SetPasscodeResult::Success
+		: SetPasscodeResult::Failed;
+}
+
+SetPasscodeResult Domain::createPasscodeWithoutAppLock(PasscodeDerivation) {
+	return SetPasscodeResult::Failed;
+}
+
+SetPasscodeResult Domain::setAppLockEnabled(
+		bool,
+		PasscodeVerification) {
+	_verificationNonce = 0;
+	return SetPasscodeResult::Failed;
+}
+
+void Domain::clearPasscodeAfterReset() {
+	_verificationNonce = 0;
+	if (!storePasscode(prepareNewWrap(QByteArray()))) {
+		LOG(("App Error: could not clear the local passcode."));
+	}
+}
+
+bool Domain::storePasscode(PasscodeDerivation derived) {
 	Expects(!_passcodeKeySalt.isEmpty());
 	Expects(_localKey != nullptr);
 
-	encryptLocalKey(passcode);
-	writeAccounts();
-
+	auto oldKey = _passcodeKey;
+	auto oldSalt = _passcodeKeySalt;
+	auto oldEncrypted = _passcodeKeyEncrypted;
+	const auto hadPasscode = _hasLocalPasscode;
+	encryptLocalKey(std::move(derived));
+	if (!writeAccounts(true)) {
+		_passcodeKey = std::move(oldKey);
+		_passcodeKeySalt = std::move(oldSalt);
+		_passcodeKeyEncrypted = std::move(oldEncrypted);
+		_hasLocalPasscode = hadPasscode;
+		return false;
+	}
 	_passcodeKeyChanged.fire({});
+	return true;
+}
+
+WalletEngineValue Domain::readWalletKeyring() const {
+	return {};
+}
+
+bool Domain::writeWalletKeyring(const QByteArray &) const {
+	return false;
+}
+
+bool Domain::removeWalletKeyring() {
+	return false;
 }
 
 int Domain::oldVersion() const {
@@ -271,6 +403,14 @@ void Domain::clearOldVersion() {
 
 rpl::producer<> Domain::localPasscodeChanged() const {
 	return _passcodeKeyChanged.events();
+}
+
+bool Domain::hasPasscode() const {
+	return hasLocalPasscode();
+}
+
+bool Domain::appLockEnabled() const {
+	return hasLocalPasscode();
 }
 
 bool Domain::hasLocalPasscode() const {
