@@ -95,14 +95,14 @@ jobs:
           key: macos-libs-${{ runner.arch }}-${{ env.PREPARE_HASH }}-${{ github.run_id }}
 
       - name: Export libraries.
-        if: github.event_name == 'push' || inputs.export_libs
+        if: inputs.export_libs
         run: |
           cd "$B"
           gtar --zstd -cf "$GITHUB_WORKSPACE/AyuBuild-libs-${RUNNER_ARCH}-${PREPARE_HASH}.tar.zst" Libraries ThirdParty
           ls -lh "$GITHUB_WORKSPACE"/AyuBuild-libs-*.tar.zst
 
       - name: Upload libraries artifact.
-        if: github.event_name == 'push' || inputs.export_libs
+        if: inputs.export_libs
         uses: actions/upload-artifact@v7
         with:
           name: AyuBuild-libs-${{ runner.arch }}-${{ env.PREPARE_HASH }}
