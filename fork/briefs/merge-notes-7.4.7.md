@@ -51,6 +51,20 @@ The voice recorder drops two duplicate settings lookups into a shared send gate.
 - On the phase 2a commit, `upstream-deviation-check.sh v7.4.7 dev HEAD` returned `OK` with the existing allow-list. The keyword diff showed dev features such as TON gift filters, donations and the two Ayu message-footer layouts, plus retained fork packaging and repository cleanup. The removed Telegram-branded Linux metainfo listed TON as a capability. The packaged AyuGram desktop entry now registers the same `ton` scheme.
 - Phase 2a rechecked the conflict index, marker scans, diff whitespace, 47 pinned submodules, all 147 Ayu CMake entries, layer 234 and the generated Ayu TL accessors. The macOS plist and Linux desktop schemes match the tag. Compile, link and runtime behavior remain unverified by request.
 
+## Phase 2b result (2026-12-04, lead)
+
+- Local Release arm64 build on the M3 Pro succeeded at 03:29 (Libraries via prepare.py on T7, app via
+  `fork/build-resilient.sh`). Fixes needed: Rust stage `MACOSX_DEPLOYMENT_TARGET=11.0` (22f1430ef8, macOS 27 ld) and
+  three compile errors in 76145a9997 (`AyuNoForwards` on the edit path, `MTPDbotInlineMessageWidget` arm in both
+  `telegram_helpers.cpp` matchers, `data_chat_participant_status.h` before `window_session_controller_link_info.h`).
+- Bundle: one.ayugram.AyuGramDesktop 7.4.7, arm64, only system dylibs, TelegramWidgetHelper present. Stripped
+  binary 295 MB (unstripped 985 MB), app 334 MB.
+- Smoke test on an empty `-workdir` next to the running 7.2.9: separate instance, Qt 6.12.0 on Metal, DB migration
+  V1, RCManager list loaded, `ayu_settings.json` + `ayudata.db` created, 0.3% CPU idle after 6 min, no crash report.
+  Only log error is `background.jpg` lookup, present in the 7.2.9 log too. Window screenshot not taken (no
+  computer-use grant at night).
+- Not yet done: real install over 7.2.9 (needs the owner's passcode) and items 1-7 below on a logged-in account.
+
 ## Phase 2 runtime checklist
 
 1. First launch with isolated storage and test accounts. Check fresh sign-in, restart, account switch, logout, language change, reconnect during transfers, and cross-DC upload/download including reuse after an idle session retires. Confirm automatic update checks and queued installs stay disabled.

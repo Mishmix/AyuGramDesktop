@@ -18,6 +18,9 @@ ID=$(security find-identity -v -p codesigning | awk -v n="\"$NAME\"" '$0 ~ n {pr
 W=$(mktemp -d)
 ditto "$SRC" "$W/AyuGram.app"; xattr -cr "$W/AyuGram.app"
 MAIN="$W/AyuGram.app/Contents/MacOS/AyuGram"
+# Drop symbols from executables like upstream build.sh does (main binary 985 MB -> 295 MB); signing comes after.
+find "$W/AyuGram.app/Contents" -type f -perm +111 -print0 | xargs -0 file | awk -F: '/Mach-O.*executable/ {print $1}' \
+  | while IFS= read -r f; do strip "$f"; done
 # Sign nested Mach-O code inside-out (deepest paths first), then the bundle with the stable requirement.
 find "$W/AyuGram.app/Contents" -type f ! -path "$MAIN" \( -name "*.dylib" -o -perm +111 \) -print0 \
   | xargs -0 file | awk -F: '/Mach-O/ {print $1}' | awk '{print length, $0}' | sort -rn | cut -d' ' -f2- \

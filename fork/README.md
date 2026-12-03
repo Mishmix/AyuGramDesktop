@@ -23,12 +23,15 @@ Owner: Mikhail. This folder is the fork's own tooling; AyuGram/Telegram never to
    Without that line Codex kept 7.2.9 storage/MTProto and disabled Wallet.
 3. Gate: `fork/upstream-deviation-check.sh tdesktop/vX.Y.Z <base-before-merge> HEAD` must print OK. It lists files that differ from the tag
    although AyuGram never changed them = dropped/disabled upstream code. Real hook ports go to `deviation-allow.txt`.
-4. Build: push the branch -> GitHub Actions "Fork macOS build" (`.github/workflows/fork-macos.yml`, free, libraries
-   cached per prepare.py hash, ~6h first time, then much faster). Local alternative: `fork/build-libs.sh` once per
-   prepare.py change, then `fork/build.sh` (needs ~55 GB: Libraries + out/).
-5. Install: `fork/install-from-ci.sh [branch]` (or `fork/install.sh <path/AyuGram.app>` for a local build).
-   Re-signs with the local "SuperWhisper Local Signing" identity + name-based designated requirement (TCC grants for
-   mic/camera/FDA survive), backs up app + data to `~/Backups/AyuGram-<date>`, then launches.
+4. Build locally (the working path): repo + Libraries + out live on T7 at `/Volumes/T7/AyuGramDev`
+   (internal disk has <10 GB free). `fork/build-libs.sh` only when prepare.py changes (~1-2 h), then
+   `fork/build-resilient.sh` in the background (wraps `fork/build.sh`, survives T7 dropping off USB; full app ~1 h,
+   incremental minutes). CI (`.github/workflows/fork-macos.yml`) is kept for Debug compile checks only, see Gotchas.
+5. Smoke test without touching the real client: copy the app, `strip` + `codesign -f -s -` it, run
+   `<app>/Contents/MacOS/AyuGram -workdir <empty dir>`; expect log.txt without crashes, `ayu_settings.json` and
+   `ayudata.db` in tdata, idle CPU. Then install: `fork/install.sh [path/AyuGram.app]` strips symbols (1 GB -> 334 MB),
+   re-signs with the local "SuperWhisper Local Signing" identity + name-based designated requirement (TCC grants for
+   mic/camera/FDA survive), backs up app + data to `~/Backups/AyuGram-<date>`, then launches. Closes the running AyuGram.
 6. Merge the branch into `dev`, push.
 
 ## Pull AyuGram features / other forks
@@ -43,8 +46,8 @@ Owner: Mikhail. This folder is the fork's own tooling; AyuGram/Telegram never to
 - Data format moves forward with Telegram (7.4.x migrates key_data); going back to an older build needs the backup.
 
 ## Gotchas
-- T7 USB drive drops off under sustained heavy writes (seen 4x on 2026-12-03, together with network): don't build
-  there; use CI. brew `wget` must be linked (`brew link wget`) or prepare.py fails at the rust stage.
+- T7 USB drive drops off under sustained heavy writes (seen 4x on 2026-12-03 on a USB 2.0 link): build there only via
+  `fork/build-resilient.sh`, keep logs on the internal disk. brew `wget` must be linked (`brew link wget`) or prepare.py fails at the rust stage.
 - DNS blips kill prepare.py mid-clone; stages are cached, re-run resumes.
 - GitHub's free arm64 macOS runners (3 cores, 7 GB RAM, ~14 GB free disk) can't build the app: Libraries alone are
   ~10 GB, the Release compile stalled after 6 h. The workflow frees disk first, but the real path is a local build on
