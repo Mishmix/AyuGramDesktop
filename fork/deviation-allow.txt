@@ -1,0 +1,8 @@
+# AyuGram hooks re-implemented on upstream files AyuGram never had to touch before (reviewed by lead 2026-12-03).
+Telegram/SourceFiles/boxes/contacts_box.cpp
+Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.h
+Telegram/SourceFiles/info/profile/info_profile_music_button.cpp
+Telegram/SourceFiles/info/profile/info_profile_pills.cpp
+Telegram/SourceFiles/info/profile/info_profile_top_bar.style
+# Linux desktop entry: AyuGram identity (irrelevant for macOS builds)
+lib/xdg/org.telegram.desktop.desktop

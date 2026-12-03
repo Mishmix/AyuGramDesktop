@@ -1,0 +1,113 @@
+# Fork CI: Release build of AyuGram for Apple Silicon on GitHub-hosted macOS runners (free for public repos).
+# Libraries (Qt, ffmpeg, webrtc...) are built by upstream prepare.py and cached per prepare.py hash; the cache is
+# saved even when a job fails or times out, so a first run that hits the 6h limit resumes on the next run.
+# Output: artifact "AyuGram-macos-arm64" (zip of AyuGram.app, unsigned). Install locally with fork/install-from-ci.sh,
+# which re-signs it with the owner's local identity (keeps macOS permissions).
+name: Fork macOS build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev, 'codex/**', 'mine/**']
+    tags: ['fork-v*']
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - 'fork/**'
+      - 'lib/xdg/**'
+      - 'snap/**'
+      - 'Telegram/build/docker/**'
+      - 'Telegram/Resources/winrc/**'
+      - 'Telegram/SourceFiles/platform/win/**'
+      - 'Telegram/SourceFiles/platform/linux/**'
+
+concurrency:
+  group: fork-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 360
+    env:
+      PREPARE_PATH: AyuGramDesktop/Telegram/build/prepare/prepare.py
+    steps:
+      - name: Clone.
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          path: AyuGramDesktop
+
+      - name: First set up.
+        run: |
+          brew install automake libtool meson nasm ninja pkg-config wget gnu-tar || true
+          sudo mdutil -a -i off || true
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Restore libraries cache.
+        id: libs
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            Libraries
+            ThirdParty
+          key: macos-libs-${{ hashFiles(env.PREPARE_PATH) }}-${{ github.run_id }}
+          restore-keys: |
+            macos-libs-${{ hashFiles(env.PREPARE_PATH) }}-
+            macos-libs-
+
+      - name: Libraries.
+        run: ./AyuGramDesktop/Telegram/build/prepare/mac.sh silent
+
+      - name: Trim libraries (keep only what linking needs).
+        if: always()
+        run: |
+          [ -d Libraries ] && find Libraries '(' '(' ! '(' -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -perm +111 ')' -type f ')' -o -empty ')' -delete || true
+
+      - name: Save libraries cache.
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            Libraries
+            ThirdParty
+          key: macos-libs-${{ hashFiles(env.PREPARE_PATH) }}-${{ github.run_id }}
+
+      - name: Build AyuGram (Release, arm64).
+        run: |
+          cd AyuGramDesktop/Telegram
+          ./configure.sh \
+            -D CMAKE_CONFIGURATION_TYPES=Release \
+            -D CMAKE_OSX_ARCHITECTURES=arm64 \
+            -D CMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
+            -D TDESKTOP_API_ID=2040 \
+            -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627 \
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON \
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+          cmake --build ../out --config Release --parallel
+
+      - name: Package.
+        run: |
+          cd AyuGramDesktop/out/Release
+          VERSION=$(defaults read "$PWD/AyuGram.app/Contents/Info" CFBundleShortVersionString)
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          ditto -c -k --keepParent AyuGram.app "$GITHUB_WORKSPACE/AyuGram-macos-arm64.zip"
+          echo "$VERSION ${GITHUB_SHA}" > "$GITHUB_WORKSPACE/BUILD-INFO.txt"
+
+      - name: Upload artifact.
+        uses: actions/upload-artifact@v7
+        with:
+          name: AyuGram-macos-arm64
+          path: |
+            AyuGram-macos-arm64.zip
+            BUILD-INFO.txt
+          retention-days: 30
+
+      - name: Release (tags only).
+        if: startsWith(github.ref, 'refs/tags/fork-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" AyuGram-macos-arm64.zip \
+            -R "$GITHUB_REPOSITORY" --title "AyuGram $VERSION (fork)" \
+            --notes "AyuGram + Telegram Desktop $VERSION, Apple Silicon. Unsigned: install with fork/install-from-ci.sh."
