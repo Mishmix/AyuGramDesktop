@@ -12,17 +12,17 @@ on:
       runner:
         description: macOS arm64 runner (Intel hosts can't build the libraries - libjxl gets -march=x86-64 on the arm64 slice)
         type: choice
-        options: [macos-26, macos-15]
-        default: macos-26
+        options: [macos-15, macos-26]
+        default: macos-15
       config:
         description: Build configuration (Debug compiles ~3x faster on the 3-core runner; use it to surface compile errors)
         type: choice
         options: [Release, Debug]
         default: Release
       export_libs:
-        description: Upload prebuilt Libraries + ThirdParty as an artifact
+        description: Upload prebuilt Libraries + ThirdParty as an artifact (for fork/fetch-libs.sh)
         type: boolean
-        default: true
+        default: false
   push:
     branches: [dev, 'codex/**', 'mine/**']
     tags: ['fork-v*']
@@ -47,7 +47,7 @@ env:
 
 jobs:
   macos:
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 360
     steps:
       - name: Clone.
@@ -63,6 +63,18 @@ jobs:
           sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
           # Report every compile error of a run, not only the first one.
           defaults write com.apple.dt.Xcode IDEBuildingContinueBuildingAfterErrors -bool YES
+          # Standard arm64 runners have ~14 GB free: Libraries alone take ~10 GB, the app build ~10 more.
+          # Drop what this build never uses: other Xcode versions, simulators, Android SDK, .NET, tool caches.
+          df -h /
+          KEEP=$(readlink -f /Applications/Xcode.app)
+          for x in /Applications/Xcode_*.app; do
+            [ "$(readlink -f "$x")" = "$KEEP" ] || sudo /bin/rm -rf "$x"
+          done
+          xcrun simctl delete all >/dev/null 2>&1 || true
+          xcrun simctl runtime delete all >/dev/null 2>&1 || true
+          sudo /bin/rm -rf ~/Library/Android /usr/local/share/dotnet ~/.dotnet /Users/runner/hostedtoolcache \
+            ~/Library/Developer/CoreSimulator /Library/Developer/CoreSimulator/Profiles/Runtimes || true
+          df -h /
           mkdir -p "$B"
           mv "$GITHUB_WORKSPACE/AyuGramDesktop" "$B/"
           [ "$RUNNER_ARCH" = "X64" ] && echo "APP_ARCHS=arm64;x86_64" >> $GITHUB_ENV || echo "APP_ARCHS=arm64" >> $GITHUB_ENV
@@ -96,6 +108,7 @@ jobs:
             find Libraries -type f -name '*.o' ! -path '*/objects-*' -delete || true
           fi
           du -sh Libraries ThirdParty 2>/dev/null || true
+          df -h /
 
       - name: Save libraries cache.
         if: always()
@@ -121,6 +134,10 @@ jobs:
           path: AyuBuild-libs-*.tar.zst
           compression-level: 0
           retention-days: 14
+
+      - name: Drop exported archive.
+        if: inputs.export_libs
+        run: find "$GITHUB_WORKSPACE" -maxdepth 1 -name 'AyuBuild-libs-*.tar.zst' -delete
 
       - name: Build AyuGram.
         # Ends before the 6h job limit so the error report below still runs.
