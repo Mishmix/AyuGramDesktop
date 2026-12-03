@@ -12,8 +12,13 @@ on:
       runner:
         description: macOS arm64 runner (Intel hosts can't build the libraries - libjxl gets -march=x86-64 on the arm64 slice)
         type: choice
-        options: [macos-15, macos-26]
-        default: macos-15
+        options: [macos-26, macos-15]
+        default: macos-26
+      config:
+        description: Build configuration (Debug compiles ~3x faster on the 3-core runner; use it to surface compile errors)
+        type: choice
+        options: [Release, Debug]
+        default: Release
       export_libs:
         description: Upload prebuilt Libraries + ThirdParty as an artifact
         type: boolean
@@ -33,15 +38,16 @@ on:
       - 'Telegram/SourceFiles/platform/linux/**'
 
 concurrency:
-  group: fork-macos-${{ github.ref }}-${{ inputs.runner || 'push' }}
+  group: fork-macos-${{ github.ref }}-${{ inputs.runner || 'push' }}-${{ inputs.config || 'Release' }}
   cancel-in-progress: true
 
 env:
   B: /Users/Shared/AyuBuild
+  CONFIG: ${{ inputs.config || 'Release' }}
 
 jobs:
   macos:
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 360
     steps:
       - name: Clone.
@@ -116,24 +122,29 @@ jobs:
           compression-level: 0
           retention-days: 14
 
-      - name: Build AyuGram (Release).
+      - name: Build AyuGram.
+        # Ends before the 6h job limit so the error report below still runs.
+        timeout-minutes: 300
         run: |
+          xcodebuild -version | head -1
           cd "$B/AyuGramDesktop/Telegram"
           ./configure.sh \
-            -D CMAKE_CONFIGURATION_TYPES=Release \
+            -D CMAKE_CONFIGURATION_TYPES="$CONFIG" \
             -D CMAKE_OSX_ARCHITECTURES="$APP_ARCHS" \
             -D CMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
             -D TDESKTOP_API_ID=2040 \
             -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627 \
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON \
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
-          set -o pipefail
-          cmake --build ../out --config Release --parallel 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          # A pty makes xcodebuild print each task when it ends (to a pipe it buffers for hours).
+          script -q /dev/null zsh -c 'cmake --build ../out --config "$CONFIG" --parallel; echo $? > "$GITHUB_WORKSPACE/build.rc"' \
+            | tee "$GITHUB_WORKSPACE/build.log"
+          exit "$(cat "$GITHUB_WORKSPACE/build.rc" 2>/dev/null || echo 1)"
 
       - name: Collect compile errors.
         if: failure()
         run: |
-          [ -f build.log ] && grep -E "error:|Error |fatal error|ld: |Undefined symbols" build.log | sort -u | head -400 > compile-errors.txt || true
+          [ -f build.log ] && tr -d '\r' < build.log | grep -E "error:|fatal error|ld: |Undefined symbols|\*\* BUILD" | sort -u | head -600 > compile-errors.txt || true
           wc -l compile-errors.txt 2>/dev/null || true
 
       - name: Upload compile errors.
@@ -148,16 +159,16 @@ jobs:
 
       - name: Package.
         run: |
-          cd "$B/AyuGramDesktop/out/Release"
+          cd "$B/AyuGramDesktop/out/$CONFIG"
           VERSION=$(defaults read "$PWD/AyuGram.app/Contents/Info" CFBundleShortVersionString)
           echo "VERSION=$VERSION" >> $GITHUB_ENV
           ditto -c -k --keepParent AyuGram.app "$GITHUB_WORKSPACE/AyuGram-macos-arm64.zip"
-          echo "$VERSION ${GITHUB_SHA} archs=$APP_ARCHS" > "$GITHUB_WORKSPACE/BUILD-INFO.txt"
+          echo "$VERSION ${GITHUB_SHA} archs=$APP_ARCHS config=$CONFIG" > "$GITHUB_WORKSPACE/BUILD-INFO.txt"
 
       - name: Upload artifact.
         uses: actions/upload-artifact@v7
         with:
-          name: AyuGram-macos-${{ runner.arch }}
+          name: AyuGram-macos-${{ runner.arch }}${{ env.CONFIG == 'Debug' && '-Debug' || '' }}
           path: |
             AyuGram-macos-arm64.zip
             BUILD-INFO.txt
