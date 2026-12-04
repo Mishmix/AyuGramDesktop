@@ -35,6 +35,13 @@ tlottie/wallet-engine fetch v4, new `tinyasr` and `tinylid` (on-device dictation
   `ActionWithSubText` (context menu) and `AccountAction`/`GlobalAction` (settings) lost their dummy QAction,
   as upstream did with its own items (b33f472ac1). Libraries for 7.5.0 rebuilt in 64 min.
 
+## Build + smoke test (2026-12-04 05:13)
+- Release arm64 built; AyuGram 7.5.0, only system dylibs. Stripped binary 316 MB, app 343 MB
+  (copy at /Users/Shared/AyuBuild/test/AyuGram.app, ad-hoc signed).
+- Empty `-workdir` run next to the owner's 7.2.9 for 5 min: alive, 0.3% CPU, ~500 MB RSS, Ayu settings + db created,
+  no crash report; log errors only the known `background.jpg` lookup. No window screenshot (no screen grant at night).
+- Not installed: `fork/install.sh` closes the owner's AyuGram and needs the passcode afterwards.
+
 ## To verify at runtime (on top of the 7.4.7 checklist)
 Ghost "send without sound" vs the new 7.5 silent default, voice send confirmation + trim, dictation, News section,
 deleted-message saving in channels that appear in News.
