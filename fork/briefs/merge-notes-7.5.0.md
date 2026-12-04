@@ -30,6 +30,11 @@ prepare.py changed: opus 1.5.2 -> 1.6.1 tarball (+DRED), dependent stages (cache
 tlottie/wallet-engine fetch v4, new `tinyasr` and `tinylid` (on-device dictation). Qt unchanged. The Rust
 `MACOSX_DEPLOYMENT_TARGET=11.0` line survived the merge.
 
+## Build fixes after the merge
+- lib_ui c859158f "Replaced menu actions with row widgets" removed `ItemBase::action()`: AyuGram's
+  `ActionWithSubText` (context menu) and `AccountAction`/`GlobalAction` (settings) lost their dummy QAction,
+  as upstream did with its own items (b33f472ac1). Libraries for 7.5.0 rebuilt in 64 min.
+
 ## To verify at runtime (on top of the 7.4.7 checklist)
 Ghost "send without sound" vs the new 7.5 silent default, voice send confirmation + trim, dictation, News section,
 deleted-message saving in channels that appear in News.
