@@ -49,6 +49,12 @@ tlottie/wallet-engine fetch v4, new `tinyasr` and `tinylid` (on-device dictation
 - Pre-existing AyuGram bug, also in official 7.2.9: `ayu_lang.cpp` connected the Qt5 `error(...)` signal, which
   Qt 6 renamed to `errorOccurred` -> warning in log, `fetchError` never called. Fixed in the fork (next build).
 
+## Live check after unlock (owner entered passcode 08:49, checked 11:46)
+- Same 12 account key sets read as 7.2.9, connected to Telegram DCs, idle 0% CPU, ~145 MB RSS after 4 h, no crash report.
+- Log errors are the same kinds as 7.2.9 (server 400s: CHANNEL_INVALID, PEER_ID_INVALID, COMMUNITY_ID_INVALID…).
+- ayudata.db since install: DeletedMessage +136, EditedMessage +80 -> deleted/edited history saving works on 7.5.
+- Not checked by hand yet: ghost mode UI, forwarding from noforwards chats, voice send confirmation.
+
 ## To verify at runtime (on top of the 7.4.7 checklist)
 Ghost "send without sound" vs the new 7.5 silent default, voice send confirmation + trim, dictation, News section,
 deleted-message saving in channels that appear in News.
