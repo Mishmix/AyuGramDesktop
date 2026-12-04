@@ -42,6 +42,13 @@ tlottie/wallet-engine fetch v4, new `tinyasr` and `tinylid` (on-device dictation
   no crash report; log errors only the known `background.jpg` lookup. No window screenshot (no screen grant at night).
 - Not installed: `fork/install.sh` closes the owner's AyuGram and needs the passcode afterwards.
 
+## Installed (2026-12-04 07:41, owner present)
+- `fork/install.sh /Users/Shared/AyuBuild/test/AyuGram.app` from the internal mirror (T7 had dropped again):
+  7.2.9 -> 7.5.0, backup `~/Backups/AyuGram-20261204-0741` (app 520 MB + data 849 MB). DR by name kept
+  (`certificate leaf[subject.CN] = "SuperWhisper Local Signing"`); `spctl` says rejected, as for every local build.
+- Pre-existing AyuGram bug, also in official 7.2.9: `ayu_lang.cpp` connected the Qt5 `error(...)` signal, which
+  Qt 6 renamed to `errorOccurred` -> warning in log, `fetchError` never called. Fixed in the fork (next build).
+
 ## To verify at runtime (on top of the 7.4.7 checklist)
 Ghost "send without sound" vs the new 7.5 silent default, voice send confirmation + trim, dictation, News section,
 deleted-message saving in channels that appear in News.
